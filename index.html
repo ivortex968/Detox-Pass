@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detox Pass - Season Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <style>
+        /* Custom cursor */
+        .cursor-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #6366f1;
+            border-radius: 50%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            mix-blend-mode: difference;
+            transition: transform 0.1s ease;
+        }
+        
+        .cursor-outline {
+            width: 30px;
+            height: 30px;
+            border: 2px solid #6366f1;
+            border-radius: 50%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9998;
+            mix-blend-mode: difference;
+            transition: all 0.3s ease, transform 0.2s ease;
+            opacity: 0.7;
+        }
+        
+        /* Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .float-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out forwards;
+        }
+        
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(-45deg, #6366f1, #8b5cf6, #ec4899, #f43f5e);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+        
+        /* Custom styles */
+        .glow-effect {
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+            transition: box-shadow 0.3s ease;
+        }
+        
+        .glow-effect:hover {
+            box-shadow: 0 0 25px rgba(99, 102, 241, 0.8);
+        }
+        
+        .hover-scale {
+            transition: transform 0.3s ease;
+        }
+        
+        .hover-scale:hover {
+            transform: scale(1.02);
+        }
+        
+        .tier-item {
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(245,245,245,0.9) 100%);
+        }
+        
+        .dark .tier-item {
+            background: linear-gradient(135deg, rgba(31,41,55,0.9) 0%, rgba(17,24,39,0.9) 100%);
+        }
+        
+        .tier-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.4);
+        }
+        
+        .task-item {
+            transition: all 0.2s ease;
+        }
+        
+        .task-item:hover {
+            transform: translateX(5px);
+        }
+        
+        .checkbox-animate {
+            transition: all 0.2s ease;
+        }
+        
+        .checkbox-animate:checked {
+            transform: scale(1.1);
+        }
+        
+        .flatpickr-day.selected {
+            background: #6366f1;
+            border-color: #6366f1;
+            transform: scale(1.1);
+            transition: all 0.2s ease;
+        }
+        
+        .input-glow:focus {
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.5);
+        }
+        
+        .btn-magnetic {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-magnetic:before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            border-radius: 100%;
+            transform: scale(1, 1) translate(-50%, -50%);
+            transform-origin: 50% 50%;
+        }
+        
+        .btn-magnetic:hover:before {
+            animation: ripple 1s ease-out;
+        }
+        
+        @keyframes ripple {
+            0% {
+                transform: scale(0, 0);
+                opacity: 1;
+            }
+            20% {
+                transform: scale(25, 25);
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: scale(40, 40);
+            }
+        }
+        
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors duration-300 min-h-screen overflow-x-hidden">
+    <!-- Custom cursor elements -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+    
+    <!-- Floating particles background -->
+    <div id="particles-js"></div>
+    
+    <div class="container mx-auto px-4 py-8 max-w-4xl relative">
+        <!-- Theme Toggle -->
+        <div class="flex justify-end mb-6">
+            <button id="themeToggle" class="p-3 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-300 glow-effect">
+                <i class="fas fa-moon dark:hidden"></i>
+                <i class="fas fa-sun hidden dark:inline"></i>
+            </button>
+        </div>
+        
+        <!-- Header Section -->
+        <header class="text-center mb-10 relative overflow-hidden rounded-xl p-6 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 dark:from-indigo-900/20 dark:to-purple-900/20 hover-scale">
+            <div class="absolute inset-0 bg-white/30 dark:bg-black/20 backdrop-blur-sm"></div>
+            <div class="relative z-10">
+                <h1 class="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500 mb-4 font-serif tracking-tight">Detox Pass</h1>
+                <div id="durationDisplay" class="text-lg text-gray-600 dark:text-gray-300 mb-4 font-medium">Select your season dates</div>
+                <div id="seasonTitleDisplay" class="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-6 tracking-wide"></div>
+                
+                <div class="flex flex-col sm:flex-row justify-center gap-4 mb-6 max-w-2xl mx-auto">
+                    <div class="w-full sm:w-64">
+                        <label for="seasonName" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 text-left">Season Title</label>
+                        <input type="text" id="seasonName" placeholder="Enter Season Title" 
+                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 input-glow transition-all duration-300 hover:bg-white dark:hover:bg-gray-700/80">
+                    </div>
+                    <div class="w-full sm:w-32">
+                        <label for="totalCredits" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 text-left">Total Credits</label>
+                        <input type="number" id="totalCredits" placeholder="0" 
+                               class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 input-glow transition-all duration-300 hover:bg-white dark:hover:bg-gray-700/80">
+                    </div>
+                </div>
+                
+                <div id="daysLeft" class="text-lg font-medium text-indigo-600 dark:text-indigo-400 mb-6 hidden px-4 py-2 bg-indigo-100/50 dark:bg-indigo-900/20 rounded-full inline-block">
+                    <span id="daysLeftCount" class="font-bold">0</span> days left to complete
+                </div>
+            </div>
+        </header>
+        
+        <!-- Calendar Selection -->
+        <section class="mb-12 hover-scale">
+            <div class="flex flex-col md:flex-row gap-8">
+                <div class="w-full md:w-1/2">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
+                        <i class="fas fa-calendar-day text-indigo-500"></i> Start Date
+                    </h2>
+                    <input id="startDatePicker" type="text" placeholder="Select Start Date" 
+                           class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 input-glow transition-all duration-300 hover:bg-white dark:hover:bg-gray-700/80">
+                </div>
+                <div class="w-full md:w-1/2">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
+                        <i class="fas fa-calendar-check text-indigo-500"></i> End Date
+                    </h2>
+                    <input id="endDatePicker" type="text" placeholder="Select End Date" 
+                           class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 input-glow transition-all duration-300 hover:bg-white dark:hover:bg-gray-700/80">
+                </div>
+            </div>
+        </section>
+        
+        <!-- Tier Management -->
+        <section class="hover-scale">
+            <h2 class="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-6 flex items-center gap-3">
+                <i class="fas fa-layer-group text-indigo-500"></i> Your Detox Tiers
+            </h2>
+            <div id="tiersContainer" class="space-y-6 mb-8">
+                <!-- Tiers will be added here -->
+            </div>
+            
+            <button id="addTierBtn" class="w-full py-4 px-6 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-3 glow-effect btn-magnetic hover:shadow-lg">
+                <i class="fas fa-plus-circle text-lg"></i> Add New Tier
+            </button>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+        // Custom cursor effect
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorOutline = document.querySelector('.cursor-outline');
+        
+        window.addEventListener('mousemove', (e) => {
+            cursorDot.style.left = `${e.clientX}px`;
+            cursorDot.style.top = `${e.clientY}px`;
+            
+            cursorOutline.style.left = `${e.clientX}px`;
+            cursorOutline.style.top = `${e.clientY}px`;
+            
+            // Scale effect on buttons and interactive elements
+            const interactiveElements = document.querySelectorAll('button, a, input, textarea, .hover-scale');
+            let isInteractive = false;
+            
+            interactiveElements.forEach(element => {
+                if (element.contains(e.target)) {
+                    isInteractive = true;
+                }
+            });
+            
+            if (isInteractive) {
+                cursorDot.style.transform = 'translate(-50%, -50%) scale(1.5)';
+                cursorOutline.style.transform = 'translate(-50%, -50%) scale(1.5)';
+                cursorOutline.style.opacity = '0.5';
+            } else {
+                cursorDot.style.transform = 'translate(-50%, -50%) scale(1)';
+                cursorOutline.style.transform = 'translate(-50%, -50%) scale(1)';
+                cursorOutline.style.opacity = '0.7';
+            }
+        });
+        
+        // Create floating particles
+        function createParticles() {
+            const container = document.getElementById('particles-js');
+            const particleCount = 30;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                
+                // Random properties
+                const size = Math.random() * 5 + 1;
+                const posX = Math.random() * window.innerWidth;
+                const posY = Math.random() * window.innerHeight;
+                const duration = Math.random() * 20 + 10;
+                const delay = Math.random() * 5;
+                const opacity = Math.random() * 0.5 + 0.1;
+                const color = `rgba(${Math.floor(Math.random() * 100 + 155)}, ${Math.floor(Math.random() * 100 + 155)}, ${Math.floor(Math.random() * 100 + 155)}, ${opacity})`;
+                
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.left = `${posX}px`;
+                particle.style.top = `${posY}px`;
+                particle.style.background = color;
+                particle.style.animation = `float ${duration}s ease-in-out infinite`;
+                particle.style.animationDelay = `${delay}s`;
+                
+                container.appendChild(particle);
+            }
+        }
+        
+        // Theme Toggle
+        const themeToggle = document.getElementById('themeToggle');
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('darkMode', document.documentElement.classList.contains('dark'));
+            
+            // Add ripple effect
+            const ripple = document.createElement('span');
+            ripple.classList.add('ripple-effect');
+            ripple.style.width = ripple.style.height = `${Math.max(themeToggle.offsetWidth, themeToggle.offsetHeight)}px`;
+            ripple.style.left = '0';
+            ripple.style.top = '0';
+            ripple.style.backgroundColor = 'rgba(255,255,255,0.3)';
+            ripple.style.position = 'absolute';
+            ripple.style.borderRadius = '50%';
+            ripple.style.transform = 'scale(0)';
+            ripple.style.opacity = '1';
+            ripple.style.transition = 'transform 0.6s ease, opacity 0.6s ease';
+            
+            themeToggle.appendChild(ripple);
+            
+            setTimeout(() => {
+                ripple.style.transform = 'scale(1.5)';
+                ripple.style.opacity = '0';
+            }, 10);
+            
+            setTimeout(() => {
+                ripple.remove();
+            }, 700);
+        });
+
+        // Initialize dark mode based on preference
+        if (localStorage.getItem('darkMode') === 'true' || 
+            (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+
+        // Date Pickers with custom styling
+        const startDatePicker = flatpickr("#startDatePicker", {
+            dateFormat: "m/d/Y",
+            onChange: function(selectedDates, dateStr, instance) {
+                endDatePicker.set('minDate', dateStr);
+                updateDuration();
+            }
+        });
+
+        const endDatePicker = flatpickr("#endDatePicker", {
+            dateFormat: "m/d/Y",
+            onChange: function(selectedDates, dateStr, instance) {
+                startDatePicker.set('maxDate', dateStr);
+                updateDuration();
+            }
+        });
+
+        // Update duration display
+        function updateDuration() {
+            const startDate = startDatePicker.selectedDates[0];
+            const endDate = endDatePicker.selectedDates[0];
+            
+            if (startDate && endDate) {
+                const diffTime = Math.abs(endDate - startDate);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                
+                document.getElementById('durationDisplay').textContent = `Duration: ${diffDays} days`;
+                
+                // Calculate days left
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                if (today <= endDate) {
+                    const daysLeft = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
+                    document.getElementById('daysLeftCount').textContent = daysLeft;
+                    document.getElementById('daysLeft').classList.remove('hidden');
+                    
+                    // Add pulse animation if less than 7 days left
+                    if (daysLeft <= 7) {
+                        document.getElementById('daysLeft').classList.add('pulse-animation');
+                    } else {
+                        document.getElementById('daysLeft').classList.remove('pulse-animation');
+                    }
+                } else {
+                    document.getElementById('daysLeft').classList.add('hidden');
+                }
+                
+                // Save to localStorage
+                saveData();
+            }
+        }
+
+        // Season title input
+        const seasonNameInput = document.getElementById('seasonName');
+        seasonNameInput.addEventListener('input', () => {
+            document.getElementById('seasonTitleDisplay').textContent = seasonNameInput.value || '';
+            saveData();
+        });
+
+        // Total credits input
+        const totalCreditsInput = document.getElementById('totalCredits');
+        totalCreditsInput.addEventListener('input', saveData);
+
+        // Tier management
+        const tiersContainer = document.getElementById('tiersContainer');
+        const addTierBtn = document.getElementById('addTierBtn');
+        
+        let tierCounter = 0;
+        
+        addTierBtn.addEventListener('click', addNewTier);
+        
+        function addNewTier() {
+            tierCounter++;
+            const tierId = `tier-${tierCounter}`;
+            
+            const tierElement = document.createElement('div');
+            tierElement.id = tierId;
+            tierElement.className = 'tier-item rounded-xl p-6 shadow-lg fade-in relative overflow-hidden';
+            
+            // Add gradient border effect
+            const borderEffect = document.createElement('div');
+            borderEffect.className = 'absolute inset-0 rounded-xl p-0.5 bg-gradient-to-r from-indigo-500 to-purple-500 opacity-0 transition-opacity duration-300';
+            tierElement.appendChild(borderEffect);
+            
+            tierElement.innerHTML += `
+                <div class="relative z-10">
+                    <div class="flex items-start justify-between gap-4 mb-3">
+                        <div class="flex items-center gap-3 flex-1">
+                            <input type="checkbox" id="${tierId}-completed" class="h-6 w-6 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 dark:bg-gray-700 checkbox-animate cursor-pointer">
+                            <input type="text" id="${tierId}-name" placeholder="Tier Name" class="flex-1 px-4 py-2 bg-white/50 dark:bg-gray-700/50 rounded-lg border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-gray-900 dark:text-gray-100 font-medium transition-all duration-300 hover:bg-white dark:hover:bg-gray-600/50">
+                        </div>
+                        <button class="add-task-btn text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 p-1 transition-colors duration-300 transform hover:rotate-90" data-tier="${tierId}">
+                            <i class="fas fa-plus-circle text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="${tierId}-tasks" class="ml-10 mt-3 space-y-3"></div>
+                    <div class="mt-4">
+                        <textarea id="${tierId}-notes" placeholder="Additional notes..." class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white/50 dark:bg-gray-700/50 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none transition-all duration-300 hover:bg-white dark:hover:bg-gray-600/50" rows="2"></textarea>
+                    </div>
+                    <div class="mt-3 flex justify-end">
+                        <button class="delete-tier-btn text-sm text-red-500 hover:text-red-700 dark:hover:text-red-400 px-3 py-1.5 rounded-lg transition-all duration-300 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-1">
+                            <i class="fas fa-trash"></i> Delete Tier
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            tiersContainer.appendChild(tierElement);
+            
+            // Add hover effect to show gradient border
+            tierElement.addEventListener('mouseenter', () => {
+                borderEffect.style.opacity = '1';
+            });
+            
+            tierElement.addEventListener('mouseleave', () => {
+                borderEffect.style.opacity = '0';
+            });
+            
+            // Add event listeners for the new tier
+            document.getElementById(`${tierId}-name`).addEventListener('input', saveData);
+            document.getElementById(`${tierId}-completed`).addEventListener('change', function() {
+                if (this.checked) {
+                    // Add celebration effect
+                    const checkmark = document.createElement('div');
+                    checkmark.className = 'absolute inset-0 flex items-center justify-center';
+                    checkmark.innerHTML = '<div class="text-6xl text-green-500 opacity-70"><i class="fas fa-check-circle"></i></div>';
+                    tierElement.appendChild(checkmark);
+                    
+                    setTimeout(() => {
+                        checkmark.style.opacity = '0';
+                        checkmark.style.transform = 'scale(1.5)';
+                        checkmark.style.transition = 'all 0.5s ease';
+                        
+                        setTimeout(() => {
+                            checkmark.remove();
+                        }, 500);
+                    }, 800);
+                }
+                saveData();
+            });
+            document.getElementById(`${tierId}-notes`).addEventListener('input', saveData);
+            
+            tierElement.querySelector('.delete-tier-btn').addEventListener('click', () => {
+                // Add delete animation
+                tierElement.style.transform = 'scale(0.9)';
+                tierElement.style.opacity = '0';
+                tierElement.style.transition = 'all 0.3s ease';
+                
+                setTimeout(() => {
+                    tierElement.remove();
+                    saveData();
+                }, 300);
+            });
+            
+            tierElement.querySelector('.add-task-btn').addEventListener('click', (e) => {
+                // Add button press effect
+                e.target.style.transform = 'scale(0.9)';
+                setTimeout(() => {
+                    e.target.style.transform = 'scale(1)';
+                }, 200);
+                
+                addTaskToTier(e.target.closest('button').dataset.tier);
+            });
+            
+            saveData();
+        }
+        
+        function addTaskToTier(tierId) {
+            const taskId = `task-${Date.now()}`;
+            const tasksContainer = document.getElementById(`${tierId}-tasks`);
+            
+            const taskElement = document.createElement('div');
+            taskElement.className = 'flex items-center gap-3 fade-in task-item bg-white/50 dark:bg-gray-700/50 p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-white dark:hover:bg-gray-600/50 transition-all duration-300';
+            
+            taskElement.innerHTML = `
+                <input type="checkbox" id="${taskId}-completed" class="h-5 w-5 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 dark:bg-gray-700 checkbox-animate cursor-pointer">
+                <input type="text" id="${taskId}-name" placeholder="Task description" class="flex-1 px-3 py-1 bg-transparent border-b border-gray-300 dark:border-gray-600 focus:outline-none focus:border-indigo-500 text-gray-800 dark:text-gray-200 transition-colors duration-300">
+                <button class="delete-task-btn text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors duration-300 transform hover:scale-110">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            
+            tasksContainer.appendChild(taskElement);
+            
+            // Add event listeners for the new task
+            document.getElementById(`${taskId}-name`).addEventListener('input', saveData);
+            document.getElementById(`${taskId}-completed`).addEventListener('change', function() {
+                if (this.checked) {
+                    // Add small celebration effect
+                    const taskText = document.getElementById(`${taskId}-name`);
+                    taskText.style.textDecoration = 'line-through';
+                    taskText.style.opacity = '0.7';
+                    
+                    // Add confetti effect
+                    const confetti = document.createElement('div');
+                    confetti.className = 'absolute -top-1 -right-1 text-xs text-yellow-500';
+                    confetti.innerHTML = '🎉';
+                    taskElement.appendChild(confetti);
+                    
+                    setTimeout(() => {
+                        confetti.style.transform = 'translateY(-10px) rotate(10deg)';
+                        confetti.style.opacity = '0';
+                        confetti.style.transition = 'all 0.5s ease';
+                        
+                        setTimeout(() => {
+                            confetti.remove();
+                        }, 500);
+                    }, 800);
+                } else {
+                    const taskText = document.getElementById(`${taskId}-name`);
+                    taskText.style.textDecoration = 'none';
+                    taskText.style.opacity = '1';
+                }
+                saveData();
+            });
+            
+            taskElement.querySelector('.delete-task-btn').addEventListener('click', (e) => {
+                // Add delete animation
+                e.target.closest('div').style.transform = 'translateX(20px)';
+                e.target.closest('div').style.opacity = '0';
+                e.target.closest('div').style.transition = 'all 0.3s ease';
+                
+                setTimeout(() => {
+                    e.target.closest('div').remove();
+                    saveData();
+                }, 300);
+            });
+            
+            saveData();
+        }
+        
+        // Save all data to localStorage
+        function saveData() {
+            const data = {
+                seasonName: seasonNameInput.value,
+                totalCredits: totalCreditsInput.value,
+                startDate: startDatePicker.selectedDates[0]?.toISOString(),
+                endDate: endDatePicker.selectedDates[0]?.toISOString(),
+                tiers: []
+            };
+            
+            document.querySelectorAll('.tier-item').forEach(tierElement => {
+                const tierId = tierElement.id;
+                const tierData = {
+                    name: document.getElementById(`${tierId}-name`).value,
+                    completed: document.getElementById(`${tierId}-completed`).checked,
+                    notes: document.getElementById(`${tierId}-notes`).value,
+                    tasks: []
+                };
+                
+                const tasksContainer = document.getElementById(`${tierId}-tasks`);
+                tasksContainer.querySelectorAll('div').forEach(taskElement => {
+                    const taskInput = taskElement.querySelector('input[type="text"]');
+                    const taskCheckbox = taskElement.querySelector('input[type="checkbox"]');
+                    
+                    tierData.tasks.push({
+                        name: taskInput.value,
+                        completed: taskCheckbox.checked
+                    });
+                });
+                
+                data.tiers.push(tierData);
+            });
+            
+            localStorage.setItem('detoxPassData', JSON.stringify(data));
+        }
+        
+        // Load data from localStorage
+        function loadData() {
+            const savedData = localStorage.getItem('detoxPassData');
+            if (!savedData) return;
+            
+            const data = JSON.parse(savedData);
+            
+            // Set basic fields
+            seasonNameInput.value = data.seasonName || '';
+            document.getElementById('seasonTitleDisplay').textContent = data.seasonName || '';
+            totalCreditsInput.value = data.totalCredits || '';
+            
+            // Set dates
+            if (data.startDate) {
+                startDatePicker.setDate(new Date(data.startDate));
+            }
+            if (data.endDate) {
+                endDatePicker.setDate(new Date(data.endDate));
+            }
+            
+            // Create tiers
+            if (data.tiers && data.tiers.length > 0) {
+                data.tiers.forEach(tierData => {
+                    addNewTier();
+                    const currentTierId = `tier-${tierCounter}`;
+                    
+                    // Set tier data
+                    document.getElementById(`${currentTierId}-name`).value = tierData.name || '';
+                    document.getElementById(`${currentTierId}-completed`).checked = tierData.completed || false;
+                    document.getElementById(`${currentTierId}-notes`).value = tierData.notes || '';
+                    
+                    // Add tasks
+                    if (tierData.tasks && tierData.tasks.length > 0) {
+                        tierData.tasks.forEach(taskData => {
+                            addTaskToTier(currentTierId);
+                            const tasksContainer = document.getElementById(`${currentTierId}-tasks`);
+                            const lastTask = tasksContainer.lastElementChild;
+                            
+                            const taskInput = lastTask.querySelector('input[type="text"]');
+                            const taskCheckbox = lastTask.querySelector('input[type="checkbox"]');
+                            
+                            taskInput.value = taskData.name || '';
+                            taskCheckbox.checked = taskData.completed || false;
+                            
+                            if (taskData.completed) {
+                                taskInput.style.textDecoration = 'line-through';
+                                taskInput.style.opacity = '0.7';
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // Update duration display if dates are set
+            if (data.startDate && data.endDate) {
+                updateDuration();
+            }
+        }
+        
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', () => {
+            createParticles();
+            loadData();
+            
+            // If no data exists, add one default tier
+            if (!localStorage.getItem('detoxPassData')) {
+                addNewTier();
+            }
+            
+            // Add hover effects to all buttons
+            document.querySelectorAll('button').forEach(button => {
+                button.addEventListener('mouseenter', () => {
+                    button.style.transform = 'translateY(-2px)';
+                });
+                
+                button.addEventListener('mouseleave', () => {
+                    button.style.transform = 'translateY(0)';
+                });
+            });
+            
+            // Add input focus effects
+            document.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('focus', () => {
+                    input.parentElement.classList.add('ring-2', 'ring-indigo-500/30');
+                    input.parentElement.classList.add('scale-[1.01]');
+                });
+                
+                input.addEventListener('blur', () => {
+                    input.parentElement.classList.remove('ring-2', 'ring-indigo-500/30');
+                    input.parentElement.classList.remove('scale-[1.01]');
+                });
+            });
+        });
+    </script>
+</body>
+</html>
